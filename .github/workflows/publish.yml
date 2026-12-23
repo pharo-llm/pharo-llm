@@ -1,0 +1,69 @@
+name: Publish release
+
+# Called by CI.yml: uploads its "release" artifact to a rolling GitHub release.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      title:
+        required: true
+        type: string
+      prerelease:
+        required: true
+        type: boolean
+
+jobs:
+  publish:
+    name: ${{ inputs.tag }}
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    # Two runs must not replace the files of the same release at the same time.
+    concurrency:
+      group: publish-${{ inputs.tag }}
+      cancel-in-progress: false
+
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+      TITLE: ${{ inputs.title }}
+      PRERELEASE: ${{ inputs.prerelease }}
+
+    steps:
+      - name: Download release files
+        uses: actions/download-artifact@v8
+        with:
+          name: release
+
+      - name: Create or update the release
+        run: |
+          set -euo pipefail
+
+          if [[ "$PRERELEASE" == true ]]; then
+            latest=false
+          else
+            latest=true
+          fi
+          options=(--title "$TITLE" --notes-file notes.md
+            "--prerelease=$PRERELEASE" "--latest=$latest")
+
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --target "$GITHUB_SHA" "${options[@]}" dist/*
+            exit
+          fi
+
+          gh release upload "$TAG" dist/* --clobber
+          gh release edit "$TAG" "${options[@]}"
+
+          # The .sources file name changes with each Pharo build: drop old ones.
+          gh release view "$TAG" --json assets --jq '.assets[].name' |
+            { grep '\.sources$' || true; } |
+            while read -r name; do
+              [[ -f "dist/$name" ]] || gh release delete-asset "$TAG" "$name" --yes
+            done

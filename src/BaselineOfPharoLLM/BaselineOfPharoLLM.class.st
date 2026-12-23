@@ -13,6 +13,12 @@ BaselineOfPharoLLM >> baseline: spec [
 			spec baseline: 'AIChatPharo' with: [
 				spec repository: 'github://pharo-llm/chatpharo:main/src' ].
 			spec baseline: 'AIPharoInfer' with: [
-				spec repository: 'github://pharo-llm/pharo-infer:main/src' ] ]
+				spec repository: 'github://pharo-llm/pharo-infer:main/src' ].
+			spec baseline: 'LLMPharoMCP' with: [
+				spec repository: 'github://pharo-llm/pharo-mcp:main/src' ].
+			spec baseline: 'LLMPharoACP' with: [
+				spec repository: 'github://pharo-llm/pharo-acp:main/src' ].
+			spec baseline: 'HuggingFace' with: [
+				spec repository: 'github://pharo-llm/pharo-huggingface:main/src' ] ]
 ]
 

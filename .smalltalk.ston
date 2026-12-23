@@ -7,6 +7,6 @@ SmalltalkCISpec {
     }
   ],
   #testing : {
-    #packages : [ 'AI-ChatPharo-Tests', 'LLM-Pharo-MCP-Tests', 'LLM-Pharo-ACP-Tests', 'LLM-HuggingFace-Tests', 'AI-PharoInfer-Tests' ]
+    #packages : [ 'AI-ChatPharo-Tests', 'AI-ChatPharo-Benchmarks-Tests', 'LLM-Pharo-MCP-Tests', 'LLM-Pharo-ACP-Tests', 'LLM-HuggingFace-Tests', 'AI-PharoInfer-Tests' ]
   }
 }
