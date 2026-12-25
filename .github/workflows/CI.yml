@@ -141,12 +141,21 @@ jobs:
           path: lib/
           if-no-files-found: error
 
+  # GitHub sometimes has no macOS runner available. The development release does
+  # not wait for it: a missing native runtime comes from the last run on main
+  # that built it. The run still ends as failed, and stable is not published.
   package:
     name: Package release files
     runs-on: ubuntu-latest
     needs:
       - image
       - native
+    if: >-
+      !cancelled() && needs.image.result == 'success' &&
+      github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    permissions:
+      actions: read
+      contents: read
 
     steps:
       - name: Checkout repository
@@ -156,6 +165,32 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           path: artifacts
+
+      - name: Reuse the last native runtime of missing platforms
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          touch reused.txt
+          for platform in linux macos windows; do
+            name="native-$platform"
+            [[ -d "artifacts/$name" ]] && continue
+
+            # Only trust artifacts built by this repository's main branch.
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name&per_page=100" \
+              --jq '[.artifacts[] | select((.expired | not)
+                and .workflow_run.head_branch == "main"
+                and .workflow_run.head_repository_id == .workflow_run.repository_id)]
+                | sort_by(.created_at) | last | .workflow_run.id // empty')
+            if [[ -z "$run" ]]; then
+              echo "::error::No $name was built, and no earlier one is available."
+              exit 1
+            fi
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" \
+              --name "$name" --dir "artifacts/$name"
+            echo "::warning::$name was not built: reusing the one from run $run."
+            echo "- PharoInfer runtime for $platform: reused from run $run" >> reused.txt
+          done
 
       - name: Assemble release files
         run: |
@@ -192,6 +227,7 @@ jobs:
             echo
             echo "- pharo-llm/pharo-llm@$GITHUB_SHA"
             awk '{ print "- " $1 "@" $3 }' artifacts/image/components.txt
+            cat reused.txt
           } > notes.md
 
           unzip -l "dist/$IMAGE_NAME.zip"
@@ -211,6 +247,7 @@ jobs:
     name: Publish development release
     needs:
       - package
+    if: ${{ !cancelled() && needs.package.result == 'success' }}
     uses: ./.github/workflows/publish.yml
     permissions:
       contents: write
@@ -224,6 +261,7 @@ jobs:
     runs-on: ubuntu-latest
     needs:
       - package
+    if: ${{ !cancelled() && needs.package.result == 'success' }}
     permissions:
       pages: write
       id-token: write

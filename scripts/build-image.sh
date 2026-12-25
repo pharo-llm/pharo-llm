@@ -45,6 +45,24 @@ wait "$vm_download"
   (Smalltalk globals keys anySatisfy: [ :name | name beginsWith: each ])
     ifFalse: [ self error: each , ' is missing from the image' ] ]"
 
+# When an image starts on another operating system, Pharo recompiles every FFI
+# structure. One that was never compiled gets its class variables at that moment,
+# before the source files are open again, and the image fails to start with
+# "primitive #getPosition: in File class failed". Compile them all now.
+./pharo Pharo.image eval --save "ExternalStructure recompileStructures"
+
+# Check it on a copy: pretend that it was saved on another operating system,
+# with its source files open, then start it.
+mkdir other-platform
+cp Pharo.image Pharo.changes ./*.sources other-platform/
+(
+  cd other-platform
+  ../pharo Pharo.image eval --save "Object comment.
+    ExternalStructure classVarNamed: #PreviousPlatform put: 'another platform'"
+  ../pharo Pharo.image eval "'The image starts on another platform'"
+)
+rm -rf other-platform
+
 if [[ "${RUN_TESTS:-0}" == 1 ]]; then
   # On copies, so that nothing the tests do ends up in the released image.
   # Each suite has its own copy, which lets them run at the same time.
